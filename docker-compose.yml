@@ -1,0 +1,54 @@
+networks:
+  default: {}
+  traefik:
+    external: true
+    name: traefik
+
+volumes:
+  coturn: {}
+
+services:
+  nats:
+    image: nats
+    restart: unless-stopped
+  
+  janus:
+    build: ./janus
+    restart: unless-stopped
+    volumes:
+      - ./janus.jcfg:/etc/janus/janus.jcfg:ro
+  
+  coturn:
+    image: coturn/coturn
+    restart: unless-stopped
+    network_mode: host
+    # ports:
+    #   - 3478:3478
+    #   - 3478:3478/udp
+    #   - 5349:5349
+    #   - 5349:5349/udp
+    #   - 50000-55000:50000-55000/udp
+    volumes:
+      - coturn:/var/lib/coturn
+      - ./coturn.conf:/coturn.conf:ro
+    command:
+      - -c
+      - /coturn.conf
+  
+  hpb:
+    image: strukturag/nextcloud-spreed-signaling
+    restart: unless-stopped
+    volumes:
+      - ./server.conf:/config/server.conf:ro
+    ports:
+      - 127.0.0.1:8081:8080
+    depends_on:
+      - nats
+      - janus
+    networks:
+      - default
+      - traefik
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+      - traefik.enable=true
+      - traefik.http.routers.hpb.rule=Host(`hpb.christian-wolf.click`)
